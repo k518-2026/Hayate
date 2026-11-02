@@ -79,9 +79,17 @@ public sealed class CopyEngine : IDisposable
         Interlocked.Exchange(ref Stats.TotalBytes, scan.TotalBytes);
         Log?.Invoke($"対象 {scan.Files.Count:N0} 件 / {PathUtil.FormatBytes(scan.TotalBytes)}");
 
+        if (_opt.SyncContents)
+        {
+            long changed = scan.Files.Count(NeedsSync);
+            Log?.Invoke($"一方向同期: コピーが必要なのは {changed:N0} 件（{PathUtil.FormatBytes(scan.Files.Where(NeedsSync).Sum(f => f.Size))}）。コピー先のファイルは削除しません");
+        }
+
         if (_opt.CheckFreeSpace && !_opt.DryRun)
         {
-            string? problem = CheckFreeSpace(destRoot, scan.TotalBytes);
+            // 同期では、既にそろっているファイルの分は空き容量に要らない
+            long needed = _opt.SyncContents ? scan.Files.Where(NeedsSync).Sum(f => f.Size) : scan.TotalBytes;
+            string? problem = CheckFreeSpace(destRoot, needed);
             if (problem is not null)
             {
                 Log?.Invoke("[中止] " + problem);
@@ -93,7 +101,10 @@ public sealed class CopyEngine : IDisposable
         if (_opt.DryRun)
         {
             foreach (var item in scan.Files)
+            {
+                if (_opt.SyncContents && !NeedsSync(item)) continue;   // 同期ではコピーするものだけ見せる
                 Log?.Invoke($"[試行] {PathUtil.Shorten(item.Source)} → {PathUtil.Shorten(item.Destination)}");
+            }
             Log?.Invoke("ドライラン終了（何も書き込んでいません）");
             return BuildResult(sw.Elapsed, false);
         }
@@ -153,6 +164,18 @@ public sealed class CopyEngine : IDisposable
         Errors = _errors.ToList()
     };
 
+    /// <summary>同期でコピーが必要か（コピー先に無い、またはコピー元のほうが 2 秒より新しい）。</summary>
+    private static bool NeedsSync(CopyItem item)
+    {
+        try
+        {
+            var d = new FileInfo(PathUtil.Ext(item.Destination));
+            if (!d.Exists) return true;
+            return d.LastWriteTimeUtc < item.LastWriteUtc.AddSeconds(-CopyOptions.SyncToleranceSeconds);
+        }
+        catch { return true; }
+    }
+
     private string? CheckFreeSpace(string destRoot, long needed)
     {
         try
@@ -207,7 +230,9 @@ public sealed class CopyEngine : IDisposable
                     case ConflictPolicy.NewerOnly:
                     {
                         var d = new FileInfo(destExt);
-                        if (d.LastWriteTimeUtc >= item.LastWriteUtc)
+                        // 同期では FAT の 2 秒刻みを考えて、2 秒以内の差は「同じ」とみなす
+                        double tolerance = _opt.SyncContents ? CopyOptions.SyncToleranceSeconds : 0;
+                        if (d.LastWriteTimeUtc >= item.LastWriteUtc.AddSeconds(-tolerance))
                         {
                             Interlocked.Increment(ref Stats.SkippedFiles);
                             Interlocked.Add(ref Stats.DoneBytes, item.Size);

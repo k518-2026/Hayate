@@ -75,6 +75,15 @@ public sealed class CopyOptions
 
     /// <summary>除外パターン（*.tmp など、セミコロン区切り）。</summary>
     public string ExcludePatterns { get; set; } = "";
+
+    /// <summary>
+    /// 一方向同期（旧 FastFolderSyncApp）。フォルダーを渡すと、そのフォルダー自体ではなく中身をコピー先へそろえる。
+    /// コピー先に無いか、コピー元のほうが 2 秒より新しいファイルだけをコピーする。コピー先のファイルは消さない。
+    /// </summary>
+    public bool SyncContents { get; set; }
+
+    /// <summary>同期で「新しい」とみなす差。FAT32/exFAT の更新日時は 2 秒刻みのため。</summary>
+    public const double SyncToleranceSeconds = 2.0;
 }
 
 public sealed class CopyItem

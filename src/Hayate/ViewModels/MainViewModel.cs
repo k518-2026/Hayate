@@ -57,6 +57,15 @@ public sealed class MainViewModel : ObservableObject
 
     // ---------------- 設定 ----------------
 
+    private bool _syncContents;
+    /// <summary>一方向同期（旧 FastFolderSyncApp）。オンの間は「動作」と「同名ファイル」の選択は使わない。</summary>
+    public bool SyncContents
+    {
+        get => _syncContents;
+        set { if (SetProperty(ref _syncContents, value)) OnPropertyChanged(nameof(IsNotSync)); }
+    }
+    public bool IsNotSync => !_syncContents;
+
     public string[] ModeNames { get; } = { "コピー（元を残す）", "移動（検証後に元を削除）" };
     private int _modeIndex;
     public int ModeIndex { get => _modeIndex; set => SetProperty(ref _modeIndex, value); }
@@ -304,8 +313,10 @@ public sealed class MainViewModel : ObservableObject
         var opt = new CopyOptions
         {
             Destination = Destination.Trim(),
-            Mode = ModeIndex == 1 ? CopyMode.Move : CopyMode.Copy,
-            Conflict = (ConflictPolicy)ConflictIndex,
+            // 同期は「コピー・新しいときだけ上書き」に固定する（消す・移すことはしない）
+            Mode = !SyncContents && ModeIndex == 1 ? CopyMode.Move : CopyMode.Copy,
+            Conflict = SyncContents ? ConflictPolicy.NewerOnly : (ConflictPolicy)ConflictIndex,
+            SyncContents = SyncContents,
             Verify = (VerifyLevel)VerifyIndex,
             Parallelism = parallels[Math.Clamp(ParallelIndex, 0, parallels.Length - 1)],
             BufferSize = buffers[Math.Clamp(BufferIndex, 0, buffers.Length - 1)],

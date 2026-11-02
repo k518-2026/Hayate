@@ -55,11 +55,18 @@
                 <StackPanel IsEnabled="{Binding IsIdle}">
                     <TextBlock Text="設定" Style="{StaticResource SectionTitle}"/>
 
+                    <CheckBox Content="一方向同期モード" IsChecked="{Binding SyncContents}"
+                              Foreground="{StaticResource Accent}" Margin="0,0,0,2"/>
+                    <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="22,0,0,10"
+                               Text="フォルダーそのものではなく中身をコピー先の直下へ。コピー先に無いか、元のほうが新しいファイルだけをコピーします。コピー先のファイルは消しません。"/>
+
                     <TextBlock Text="動作" Style="{StaticResource Caption}"/>
-                    <ComboBox ItemsSource="{Binding ModeNames}" SelectedIndex="{Binding ModeIndex}" Margin="0,0,0,8"/>
+                    <ComboBox ItemsSource="{Binding ModeNames}" SelectedIndex="{Binding ModeIndex}" Margin="0,0,0,8"
+                              IsEnabled="{Binding IsNotSync}"/>
 
                     <TextBlock Text="同名ファイルがあるとき" Style="{StaticResource Caption}"/>
-                    <ComboBox ItemsSource="{Binding ConflictNames}" SelectedIndex="{Binding ConflictIndex}" Margin="0,0,0,8"/>
+                    <ComboBox ItemsSource="{Binding ConflictNames}" SelectedIndex="{Binding ConflictIndex}" Margin="0,0,0,8"
+                              IsEnabled="{Binding IsNotSync}"/>
 
                     <TextBlock Text="検証" Style="{StaticResource Caption}"/>
                     <ComboBox ItemsSource="{Binding VerifyNames}" SelectedIndex="{Binding VerifyIndex}" Margin="0,0,0,8"/>

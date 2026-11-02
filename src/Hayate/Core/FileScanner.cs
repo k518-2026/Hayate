@@ -53,13 +53,21 @@ public static class FileScanner
                 else if (Directory.Exists(PathUtil.Ext(source)))
                 {
                     string folderName = new DirectoryInfo(source).Name;
-                    string destRoot = Path.Combine(destFull, folderName);
+                    // 同期ではフォルダーの中身をコピー先の直下にそろえる
+                    string destRoot = opt.SyncContents ? destFull : Path.Combine(destFull, folderName);
 
                     // 自分自身の中へコピーしようとしていないか
                     if (IsInside(destFull, source))
                     {
                         result.Errors.Add($"コピー先がコピー元の内側です: {source}");
                         log?.Invoke($"[中止] コピー先がコピー元の内側にあります: {source}");
+                        continue;
+                    }
+                    if (opt.SyncContents && string.Equals(Path.TrimEndingDirectorySeparator(source),
+                            Path.TrimEndingDirectorySeparator(destFull), StringComparison.OrdinalIgnoreCase))
+                    {
+                        result.Errors.Add($"コピー元とコピー先が同じフォルダーです: {source}");
+                        log?.Invoke($"[中止] コピー元とコピー先が同じフォルダーです: {source}");
                         continue;
                     }
 
